@@ -93,8 +93,10 @@ runs only re-parse files whose size or mtime has changed.
 |---|---|
 | (any character) | Append to the filter; results update instantly |
 | Backspace | Delete a character from the filter |
-| ↑ / ↓ | Move selection |
-| PgUp / PgDn | Move selection by 10 |
+| Ctrl-W | Delete the last word of the filter |
+| Ctrl-U | Clear the filter |
+| ↑ / ↓, Ctrl-P / Ctrl-N | Move selection |
+| PgUp / PgDn | Move selection by one screen |
 | Home / End | Jump to first / last result |
 | Enter | Share the selected book via magic-wormhole |
 | Esc (in browse) | Quit |
@@ -108,8 +110,9 @@ Each term is a case-insensitive substring match against the file name
 (with `_` treated as a space), the book's title, and its author(s).
 
 Typing is incremental: each new character only re-filters the previous
-result set, so search stays responsive even with hundreds of thousands
-of books.
+result set, and editing the filter falls back to the longest cached prefix,
+so search stays responsive even with hundreds of thousands of books. A new
+query always starts with the selection on the first match.
 
 ### Sharing a book
 
@@ -123,15 +126,17 @@ wormhole receive 7-crossover-clockwork
 
 The transfer is end-to-end encrypted. There's no upload step: the bytes
 flow directly between the two machines (or via a relay if direct connection
-isn't possible). Esc cancels at any time.
+isn't possible). Esc cancels at any time. Mouse capture is off, so you can
+select the code with the mouse and copy it.
 
 ## What gets stored
 
 In the directory you run `booksearch` in:
 
-- `.booksearch.db` — SQLite database with the index (FTS5 enabled).
+- `.booksearch.db` — SQLite database with the index.
 - `.booksearch_covers/` — extracted cover images, one per book, named by
-  hash of the relative path.
+  hash of the relative path. Paths are stored relative to the library, so
+  moving or remounting the folder doesn't trigger a re-index.
 
 Both are safe to delete; the next run will rebuild from scratch.
 
