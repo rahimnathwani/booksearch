@@ -1,3 +1,5 @@
+mod probe;
+
 use anyhow::{Context, Result};
 use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use futures::FutureExt;
@@ -681,6 +683,8 @@ struct App {
     indexing_done: bool,
     index_error: Option<String>,
     picker: Option<Picker>,
+    /// Image support is still being detected.
+    probing: bool,
     cover_cache: HashMap<String, Option<StatefulProtocol>>,
     share: Option<ShareState>,
     root: PathBuf,
@@ -706,6 +710,7 @@ impl App {
             indexing_done: false,
             index_error: None,
             picker,
+            probing: false,
             cover_cache: HashMap::new(),
             share: None,
             root,
@@ -943,26 +948,83 @@ fn run_tui(initial: Vec<BookEntry>, rx: Receiver<IndexUpdate>, root: PathBuf) ->
     // Also installs a panic hook that restores the terminal before the panic prints.
     // Mouse capture stays off so the wormhole code can be selected and copied.
     let mut terminal = ratatui::try_init()?;
-
-    let picker = Picker::from_query_stdio().ok();
-
-    // Drain any leftover bytes from the terminal's reply to the graphics-protocol
-    // query (e.g. `<ESC>_Gi=31;OK<ESC>\`) so they don't get read as keystrokes.
-    let drain_deadline = Instant::now() + Duration::from_millis(50);
-    while Instant::now() < drain_deadline {
-        match event::poll(Duration::from_millis(10)) {
-            Ok(true) => {
-                let _ = event::read();
-            }
-            _ => break,
-        }
-    }
-
-    let mut app = App::new(initial, rx, picker, root);
-    let res = event_loop(&mut terminal, &mut app);
+    let mut app = App::new(initial, rx, None, root);
+    let res = match probe_terminal(&mut terminal, &mut app) {
+        Ok(true) => Ok(()),
+        Ok(false) => event_loop(&mut terminal, &mut app),
+        Err(e) => Err(e),
+    };
     app.cancel_share();
     ratatui::restore();
     res
+}
+
+fn apply_keys(app: &mut App, keys: Vec<KeyEvent>) -> bool {
+    keys.into_iter().any(|k| handle_key(app, k))
+}
+
+/// Detect image support with the UI already up. Keys typed before or during detection
+/// (including while the index loaded) are applied as they arrive instead of being
+/// swallowed. Returns true if one of them quit the app.
+#[cfg(unix)]
+fn probe_terminal(terminal: &mut DefaultTerminal, app: &mut App) -> Result<bool> {
+    use std::io::{IsTerminal, Write};
+
+    if !std::io::stdin().is_terminal() {
+        app.picker = Some(Picker::halfblocks());
+        return Ok(false);
+    }
+    app.probing = true;
+    terminal.draw(|f| draw(f, app))?;
+
+    let tmux = probe::in_tmux();
+    if tmux {
+        // Replies only make it back through tmux with passthrough on.
+        let _ = Command::new("tmux")
+            .args(["set", "-p", "allow-passthrough", "on"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    let mut out = std::io::stdout();
+    out.write_all(probe::query(tmux).as_bytes())?;
+    out.flush()?;
+
+    let mut p = probe::Probe::default();
+    let mut pending = Vec::new();
+    let mut quit = false;
+    let deadline = Instant::now() + probe::PROBE_TIMEOUT;
+    // Even after a quit key, wait for the replies: leaving earlier would dump them
+    // into the shell prompt.
+    while !p.done {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            break;
+        }
+        if let Some(bytes) = probe::read_stdin(left.min(Duration::from_millis(150)))? {
+            pending.extend(p.feed(&bytes));
+        }
+        let keys = probe::decode_keys(&mut pending, false);
+        if !quit {
+            quit = apply_keys(app, keys);
+            app.drain_updates();
+            app.drain_share();
+            terminal.draw(|f| draw(f, app))?;
+        }
+    }
+    pending.extend(p.finish());
+    let keys = probe::decode_keys(&mut pending, true);
+    quit = quit || apply_keys(app, keys);
+    app.picker = Some(p.picker());
+    app.probing = false;
+    Ok(quit)
+}
+
+#[cfg(not(unix))]
+fn probe_terminal(_terminal: &mut DefaultTerminal, app: &mut App) -> Result<bool> {
+    app.picker = Picker::from_query_stdio().ok();
+    Ok(false)
 }
 
 fn event_loop(terminal: &mut DefaultTerminal, app: &mut App) -> Result<()> {
@@ -1116,7 +1178,9 @@ fn draw(f: &mut ratatui::Frame, app: &mut App) {
         let img = StatefulImage::<StatefulProtocol>::default();
         f.render_stateful_widget(img, cover_inner, proto);
     } else {
-        let msg = if app.picker.is_none() {
+        let msg = if app.probing {
+            "(checking terminal…)"
+        } else if app.picker.is_none() {
             "(terminal does not support images)"
         } else {
             "(no cover)"

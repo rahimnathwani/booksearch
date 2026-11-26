@@ -502,6 +502,7 @@ dependencies = [
  "crossterm",
  "futures",
  "image",
+ "libc",
  "magic-wormhole",
  "qrcode",
  "ratatui",
