@@ -1,0 +1,14 @@
+---
+source: src/ui.rs
+expression: "render(&mut a, 50, 10)"
+---
+">                                                 "
+"  6/6 · scanning… ────────────────────────────────"
+"▌ Children of Dune  Frank Herbert            epub "
+"  Dune  Frank Herbert                        epub "
+"  Emma  Jane Austen                          mobi "
+"  Hyperion  Dan Simmons                      epub "
+"  untitled_scan.pdf                           pdf "
+"  Wuthering Heights  Emily Brontë            epub "
+"                                                  "
+"  ↑↓ select · enter share · ctrl-o open · esc quit"

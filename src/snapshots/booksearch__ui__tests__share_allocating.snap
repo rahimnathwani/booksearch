@@ -1,0 +1,20 @@
+---
+source: src/ui.rs
+expression: "render(&mut a, 80, 16)"
+---
+">                                                                               "
+"  6/6 · scanning… ──────────────────────────────────────────────────────────────"
+"▌ Children of Dune  Frank Herbert  epub │ Children of Dune                      "
+"  Dune┌ Share via magic-wormhole ────────────────────────────────────────┐      "
+"  Emma│                                                                  │      "
+"  Hype│  dune.epub                                                       │      "
+"  unti│                                                                  │      "
+"  Wuth│  Getting a wormhole code…                                        │      "
+"      │                                                                  │      "
+"      │                                                                  │      "
+"      │                                                                  │      "
+"      └────────────────────────────────────────────────────── esc cancel ┘      "
+"                                        │                                       "
+"                                        │                                       "
+"                                        │                                       "
+"  ↑↓ select · enter share · ctrl-o open · esc quit                              "

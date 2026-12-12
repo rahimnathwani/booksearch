@@ -8,6 +8,24 @@ filenames. Pick a book and hit Enter to send it to someone via
 [magic-wormhole](https://github.com/magic-wormhole/magic-wormhole) without
 uploading anywhere or signing up for anything.
 
+```
+> dune
+  2/6 ───────────────────────────────────────────────────────────────────────────────
+▌ Dune  Frank Herbert                epub │ Dune
+  Children of Dune  Frank Herbert    epub │ Frank Herbert
+                                          │
+                                          │ 1.2 MB · sf/dune.epub
+                                          │
+                                          │ Publisher Ace Books
+                                          │ Published 1965-08-01
+                                          │ Tags      Science Fiction, Classics
+                                          │
+                                          │ Set on the desert planet Arrakis.
+  ↑↓ select · enter share · ctrl-o open · esc quit
+```
+
+In a terminal with image support the book's cover is shown above the details.
+
 ## Why this exists
 
 Calibre and Calibre Web are great if you want a managed library: a single
@@ -78,9 +96,11 @@ This puts a `booksearch` binary in `~/.cargo/bin/`.
 ## Usage
 
 ```sh
-cd /path/to/your/ebooks
-booksearch
+booksearch /path/to/your/ebooks
 ```
+
+With no argument it searches the current folder. `booksearch --help` lists
+the options and keys.
 
 The first run scans the directory tree and indexes every supported file in
 the background. The TUI starts immediately; you can search while indexing
@@ -91,25 +111,49 @@ runs only re-parse files whose size or mtime has changed.
 
 | Key | Action |
 |---|---|
-| (any character) | Append to the filter; results update instantly |
-| Backspace | Delete a character from the filter |
-| Ctrl-W | Delete the last word of the filter |
-| Ctrl-U | Clear the filter |
+| (any character) | Type into the filter; results update instantly |
 | ↑ / ↓, Ctrl-P / Ctrl-N | Move selection |
 | PgUp / PgDn | Move selection by one screen |
 | Home / End | Jump to first / last result |
 | Enter | Share the selected book via magic-wormhole |
+| Ctrl-O | Open the selected book in its default app |
+| ← / →, Ctrl-B / Ctrl-F | Move the cursor within the filter |
+| Ctrl-A / Ctrl-E | Cursor to start / end of the filter |
+| Backspace / Delete | Delete the character before / under the cursor |
+| Ctrl-W, Alt-Backspace | Delete the word before the cursor |
+| Ctrl-U / Ctrl-K | Delete from the cursor to the start / end |
 | Esc (in browse) | Quit |
 | Esc (in share modal) | Cancel transfer and return to browse |
 | Ctrl-C | Quit |
 
+Pasted text goes into the filter with line breaks turned into spaces, so a
+pasted title never triggers a share.
+
 ### Search behaviour
 
-Filter terms are split on whitespace and matched as a logical AND.
-Each term is a case-insensitive substring match against the file name
-(with `_` treated as a space), the book's title, and its author(s).
+Filter terms are split on whitespace and matched as a logical AND. Each
+term is a substring match against the book's title, its author(s), and the
+file name. Matching ignores:
 
-Typing is incremental: each new character only re-filters the previous
+- **Case**: `dune` finds `Dune`.
+- **Accents**: `bronte` finds `Brontë`, `garcia marquez` finds
+  `García Márquez`.
+- **Apostrophes and underscores**: `obrien` finds `O’Brien`, and `_` in a
+  file name counts as a space.
+
+Results are ranked, then sorted by title:
+
+| Rank | Where the term matched |
+|---|---|
+| 1 | Start of the title |
+| 2 | Start of a word in the title |
+| 3 | Inside a word in the title |
+| 4 | Author or file name only |
+
+So `dune` lists *Dune* before *Children of Dune*. The matched text is
+highlighted in each row.
+
+Typing is incremental: each new character only searches the previous
 result set, and editing the filter falls back to the longest cached prefix,
 so search stays responsive even with hundreds of thousands of books. A new
 query always starts with the selection on the first match.
@@ -127,11 +171,12 @@ wormhole receive 7-crossover-clockwork
 The transfer is end-to-end encrypted. There's no upload step: the bytes
 flow directly between the two machines (or via a relay if direct connection
 isn't possible). Esc cancels at any time. Mouse capture is off, so you can
-select the code with the mouse and copy it.
+select the code with the mouse and copy it. When the terminal is tall enough
+the modal also shows the code as a `wormhole-transfer:` QR code.
 
 ## What gets stored
 
-In the directory you run `booksearch` in:
+In the library folder:
 
 - `.booksearch.db` — SQLite database with the index.
 - `.booksearch_covers/` — extracted cover images, one per book, named by
@@ -157,17 +202,50 @@ control:
 - No remote access. It's a local terminal app.
 - Non-EPUB formats need Calibre's `ebook-meta` on `PATH`. Without it,
   those files are still listed (by filename) but title/author/cover
-  won't be populated.
+  won't be populated. They are picked up automatically on the first run
+  after you install Calibre.
 - A single very large or malformed file can take time to parse. The
   indexer enforces a 60 second timeout and records a placeholder so the
-  same file isn't retried on every run; bump `PARSE_TIMEOUT` in the
-  source if your environment legitimately needs longer.
+  same file isn't retried on every run; bump `PARSE_TIMEOUT` in
+  `src/indexer.rs` if your environment legitimately needs longer.
 
 ## Supported formats
 
 EPUB (parsed in-process), plus the following via `ebook-meta`: AZW3, AZW,
 MOBI, PDF, FB2, LIT, LRF, KFX.
 
+## Colours
+
+Colours come from your terminal's own 16-colour palette, and the selected
+row uses reverse video, so the UI follows your theme, light or dark. Set
+[`NO_COLOR`](https://no-color.org) to drop colour altogether.
+
+## Development
+
+```sh
+cargo test                                    # unit tests and UI snapshots
+cargo clippy --all-targets -- -D warnings
+cargo fmt --check
+```
+
+CI runs the same three commands on Linux and macOS.
+
+| File | Responsibility |
+|---|---|
+| `src/main.rs` | Command line, terminal setup, event loop |
+| `src/app.rs` | State, key handling, incremental filter |
+| `src/search.rs` | Folding, matching, ranking, highlights |
+| `src/ui.rs` | Drawing |
+| `src/indexer.rs` | Background scan and metadata extraction |
+| `src/db.rs` | SQLite index |
+| `src/share.rs` | magic-wormhole transfer |
+| `src/probe.rs` | Terminal image-support detection |
+
+The UI is tested by rendering to an in-memory terminal and comparing with
+the snapshots in `src/snapshots/` ([insta](https://insta.rs)). After an
+intended UI change, run `INSTA_UPDATE=always cargo test` (or
+`cargo insta review`) and commit the updated snapshots.
+
 ## License
 
-See repository for license details.
+MIT. See [LICENSE](LICENSE).

@@ -2,11 +2,17 @@
 name = "booksearch"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.92"
+description = "A fast terminal UI for searching and sharing the ebooks you already have on disk"
+repository = "https://github.com/rahimnathwani/booksearch"
+readme = "README.md"
+license = "MIT"
+keywords = ["ebook", "epub", "tui", "search", "magic-wormhole"]
+categories = ["command-line-utilities"]
 
 [dependencies]
 ratatui = "0.30"
 crossterm = "0.29"
-serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 walkdir = "2"
 anyhow = "1"
@@ -19,9 +25,14 @@ smol = "2"
 async-channel = "2"
 futures = "0.3"
 qrcode = { version = "0.14", default-features = false }
+unicode-normalization = "0.1"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+[dev-dependencies]
+insta = "1"
+tempfile = "3"
 
 [profile.release]
 lto = true

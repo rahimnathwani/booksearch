@@ -1,0 +1,12 @@
+---
+source: src/ui.rs
+expression: "render(&mut a, 70, 8)"
+---
+">                                                                     "
+"  0/0 ────────────────────────────────────────────────────────────────"
+"  No ebooks found in /lib                                             "
+"                                                                      "
+"  Looked for: epub, azw3, azw, mobi, pdf, fb2, lit, lrf, kfx          "
+"  Run `booksearch <folder>` to search somewhere else.                 "
+"                                                                      "
+"  ↑↓ select · enter share · ctrl-o open · esc quit                    "

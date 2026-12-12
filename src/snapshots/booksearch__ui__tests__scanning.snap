@@ -1,0 +1,12 @@
+---
+source: src/ui.rs
+expression: "render(&mut a, 70, 8)"
+---
+">                                                                     "
+"  0/0 · scanning… ────────────────────────────────────────────────────"
+"  Looking for ebooks in /lib…                                         "
+"                                                                      "
+"                                                                      "
+"                                                                      "
+"                                                                      "
+"  ↑↓ select · enter share · ctrl-o open · esc quit                    "

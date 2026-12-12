@@ -198,6 +198,8 @@ fn special_key(seq: &[u8]) -> Option<KeyCode> {
     Some(match seq {
         b"\x1b[A" | b"\x1bOA" => KeyCode::Up,
         b"\x1b[B" | b"\x1bOB" => KeyCode::Down,
+        b"\x1b[C" | b"\x1bOC" => KeyCode::Right,
+        b"\x1b[D" | b"\x1bOD" => KeyCode::Left,
         b"\x1b[H" | b"\x1bOH" | b"\x1b[1~" | b"\x1b[7~" => KeyCode::Home,
         b"\x1b[F" | b"\x1bOF" | b"\x1b[4~" | b"\x1b[8~" => KeyCode::End,
         b"\x1b[5~" => KeyCode::PageUp,

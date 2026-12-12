@@ -1,0 +1,12 @@
+---
+source: src/ui.rs
+expression: "render(&mut a, 70, 8)"
+---
+"> zzz                                                                 "
+"  0/6 · scanning… ────────────────────────────────────────────────────"
+"  No books match “zzz”                                                "
+"                                                                      "
+"                                                                      "
+"                                                                      "
+"                                                                      "
+"  ↑↓ select · enter share · ctrl-o open · esc quit                    "
